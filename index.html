@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" href="/images/confecciones-luna-azul-favicon.png" />
+  <link rel="apple-touch-icon" href="/images/confecciones-luna-azul-favicon.png" />
+  <title>Confecciones Luna Azul | Chaquetas de Graduación y Dotaciones en Colombia</title>
+  <meta name="description"
+    content="Confecciones Luna Azul: chaquetas de graduación para colegios y promociones, dotaciones empresariales y confecciones personalizadas. Sede principal en Bogotá con atención en toda Colombia." />
+  <meta property="og:title" content="Confecciones Luna Azul | Chaquetas de Graduación y Dotaciones" />
+  <meta property="og:description"
+    content="Explora nuestro portafolio de trabajos realizados y modelos de inspiración en chaquetas prom, dotaciones empresariales y confecciones personalizadas." />
+  <meta property="og:image" content="/images/confecciones-luna-azul-logo.webp" />
+  <meta name="theme-color" content="#0F2A4A" />
+  <style>
+    /* Shell critico del preloader inicial: visible unicamente hasta que React y datos reales monten */
+    #initial-preloader {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      background: #ffffff;
+      color: #0f2a4a;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      padding: 24px;
+      text-align: center;
+    }
+
+    #initial-preloader[data-hidden='true'] {
+      display: none;
+    }
+
+    .la-stitch-track {
+      width: 180px;
+      height: 28px;
+    }
+
+    .la-stitch-line {
+      stroke: #1d5bb8;
+      stroke-width: 2.5;
+      stroke-dasharray: 8 6;
+      stroke-linecap: round;
+      fill: none;
+      animation: la-dash 1.2s linear infinite;
+    }
+
+    @keyframes la-dash {
+      to {
+        stroke-dashoffset: -28;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .la-stitch-line {
+        animation: none;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="initial-preloader" role="status" aria-live="polite" aria-label="Cargando Confecciones Luna Azul">
+    <picture>
+      <source srcset="/images/confecciones-luna-azul-logo.webp" type="image/webp" />
+      <img src="/images/confecciones-luna-azul-logo-transparente.png" alt="Confecciones Luna Azul" width="1116"
+        height="724" style="width: min(210px, 60vw); height: auto; object-fit: contain;" />
+    </picture>
+    <span style="display: block; font-size: 0.9rem; color: #475569;">
+      Cargando ...
+    </span>
+    <svg class="la-stitch-track" viewBox="0 0 180 28" aria-hidden="true">
+      <path class="la-stitch-line" d="M8 14 Q 45 4, 90 14 T 172 14" />
+    </svg>
+  </div>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+
+</html>
