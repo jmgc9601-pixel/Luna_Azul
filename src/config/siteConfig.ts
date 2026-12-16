@@ -8,9 +8,9 @@ export interface WhatsAppLine {
 export const WHATSAPP_LINES: readonly WhatsAppLine[] = [
   {
     id: 'primary',
-    digits: '573142094166',
-    display: '314 209 4166',
-    label: 'WhatsApp 314 209 4166',
+    digits: '573017265957',
+    display: '301 726 5957',
+    label: 'WhatsApp 301 726 5957',
   },
   {
     id: 'secondary',

@@ -29,7 +29,7 @@ describe('Confecciones Luna Azul - Reglas de negocio y UI', () => {
 
   it('construye enlaces de WhatsApp con numero oficial incluyendo el nombre exacto del producto', () => {
     const url = buildProductWhatsAppUrl('Chaqueta Prom Bicolor Azul Marino');
-    expect(url).toContain('https://wa.me/573142094166');
+    expect(url).toContain('https://wa.me/573017265957');
     expect(url).toContain(encodeURIComponent('Chaqueta Prom Bicolor Azul Marino'));
   });
 
@@ -56,7 +56,7 @@ describe('Confecciones Luna Azul - Reglas de negocio y UI', () => {
     expect(screen.getByRole('link', { name: /Explorar portafolio/i })).toHaveAttribute('href', '/portafolio');
     expect(screen.getByRole('link', { name: /Solicitar cotización por WhatsApp/i })).toHaveAttribute(
       'href',
-      expect.stringContaining('https://wa.me/573142094166'),
+      expect.stringContaining('https://wa.me/573017265957'),
     );
     expect(screen.queryByText(/solo bogotá/i)).not.toBeInTheDocument();
   });
@@ -86,10 +86,10 @@ describe('Confecciones Luna Azul - Reglas de negocio y UI', () => {
 
     expect(fetchSpy).not.toHaveBeenCalled();
 
-    const wa1 = screen.getByRole('link', { name: /Enviar solicitud al WhatsApp 314 209 4166/i });
+    const wa1 = screen.getByRole('link', { name: /Enviar solicitud al WhatsApp 301 726 5957/i });
     const wa2 = screen.getByRole('link', { name: /Enviar solicitud al WhatsApp 305 383 4848/i });
 
-    expect(wa1).toHaveAttribute('href', expect.stringContaining('https://wa.me/573142094166?text='));
+    expect(wa1).toHaveAttribute('href', expect.stringContaining('https://wa.me/573017265957?text='));
     expect(wa2).toHaveAttribute('href', expect.stringContaining('https://wa.me/573053834848?text='));
 
     const href1 = wa1.getAttribute('href') ?? '';
@@ -138,7 +138,7 @@ describe('Confecciones Luna Azul - Reglas de negocio y UI', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Continuar a WhatsApp/i }));
 
-    const wa1 = screen.getByRole('link', { name: /Enviar solicitud al WhatsApp 314 209 4166/i });
+    const wa1 = screen.getByRole('link', { name: /Enviar solicitud al WhatsApp 301 726 5957/i });
     const decoded = decodeURIComponent((wa1.getAttribute('href') ?? '').split('?text=')[1]);
     expect(decoded).toContain('Tipo de servicio: Dotaciones empresariales');
 
@@ -147,7 +147,7 @@ describe('Confecciones Luna Azul - Reglas de negocio y UI', () => {
       target: { value: 'Confecciones personalizadas' },
     });
     expect(select.value).toBe('Confecciones personalizadas');
-    expect(screen.queryByRole('link', { name: /Enviar solicitud al WhatsApp 314 209 4166/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Enviar solicitud al WhatsApp 301 726 5957/i })).not.toBeInTheDocument();
   });
 
   it('el footer muestra los datos oficiales de WhatsApp, llamada, correo y redes sociales', () => {
@@ -160,7 +160,7 @@ describe('Confecciones Luna Azul - Reglas de negocio y UI', () => {
     const waLinks = screen
       .getAllByRole('link')
       .filter((el) => el.getAttribute('href')?.startsWith('https://wa.me/'));
-    expect(waLinks.some((el) => el.getAttribute('href')?.includes('573142094166'))).toBe(true);
+    expect(waLinks.some((el) => el.getAttribute('href')?.includes('573017265957'))).toBe(true);
     expect(waLinks.some((el) => el.getAttribute('href')?.includes('573053834848'))).toBe(true);
 
     const telLink = screen.getByRole('link', { name: 'Llamar al 305 383 4848' });

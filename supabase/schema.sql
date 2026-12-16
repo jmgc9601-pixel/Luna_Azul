@@ -117,6 +117,9 @@ create table if not exists public.product_images (
 );
 
 create index if not exists idx_product_images_product on public.product_images (product_id, display_order asc);
+create unique index if not exists idx_product_images_one_primary
+on public.product_images (product_id)
+where is_primary = true;
 
 create or replace function public.enforce_max_five_product_images()
 returns trigger
@@ -193,11 +196,19 @@ begin
       using errcode = 'no_data_found';
   end if;
 
-  -- Actualizacion atomica en la misma transaccion: marca la seleccionada y desmarca las demas
+  -- 1. Desmarcar primero la fotografia principal anterior para evitar conflictos con idx_product_images_one_primary
   update public.product_images
-  set is_primary = (id = p_image_id)
+  set is_primary = false
   where product_id = p_product_id
-    and is_primary is distinct from (id = p_image_id);
+    and id <> p_image_id
+    and is_primary = true;
+
+  -- 2. Marcar la fotografia seleccionada como principal dentro de la misma transaccion
+  update public.product_images
+  set is_primary = true
+  where id = p_image_id
+    and product_id = p_product_id
+    and is_primary is distinct from true;
 end;
 $$;
 
@@ -205,10 +216,20 @@ revoke all on function public.set_primary_product_photo(uuid, uuid) from public,
 grant execute on function public.set_primary_product_photo(uuid, uuid) to authenticated;
 
 -- =============================================================================
--- 5. Row Level Security (RLS)
+-- 5. Permisos SQL y Row Level Security (RLS)
 -- Lectura publica: solo categorias y productos publicados (+ sus fotografias).
 -- Escritura y gestion total: exclusivamente administradores en public.admin_users.
 -- =============================================================================
+
+revoke all on table public.categories, public.products, public.product_images
+from public, anon, authenticated;
+
+grant select on public.categories, public.products, public.product_images
+to anon, authenticated;
+
+grant insert, update, delete
+on public.categories, public.products, public.product_images
+to authenticated;
 
 alter table public.categories enable row level security;
 alter table public.products enable row level security;
