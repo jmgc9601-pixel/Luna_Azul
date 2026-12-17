@@ -8,7 +8,13 @@ import { ProductCard } from '../components/ProductCard';
 import { buildProductWhatsAppUrl, SITE_CONFIG } from '../config/siteConfig';
 import { AuthProvider } from '../context/AuthContext';
 import { FALLBACK_CATEGORIES, FALLBACK_PRODUCTS } from '../data/fallbackCatalog';
-import { validateImageFile, validateRemainingPhotoSlots } from '../lib/imageOptimizer';
+import {
+  ensureFileWithMime,
+  optimizeImageForWeb,
+  resolveAllowedImageMime,
+  validateImageFile,
+  validateRemainingPhotoSlots,
+} from '../lib/imageOptimizer';
 import { CatalogPage } from '../pages/CatalogPage';
 import { LandingPage } from '../pages/LandingPage';
 
@@ -308,5 +314,39 @@ describe('Confecciones Luna Azul - Reglas de negocio y UI', () => {
     expect(validateRemainingPhotoSlots(4, 1)).toEqual({ valid: true });
     expect(validateRemainingPhotoSlots(4, 2).valid).toBe(false);
     expect(validateRemainingPhotoSlots(5, 1).valid).toBe(false);
+  });
+
+  it('resuelve MIME por extension cuando file.type esta vacio, rechaza application/octet-stream y evita MIME vacio al optimizar', async () => {
+    const emptyJpg = new File([new Uint8Array(64)], 'modelo.JPG', { type: '' });
+    const emptyPng = new File([new Uint8Array(64)], 'escudo.png', { type: '' });
+    const emptyWebp = new File([new Uint8Array(64)], 'muestra.webp', { type: '' });
+
+    expect(resolveAllowedImageMime(emptyJpg)).toBe('image/jpeg');
+    expect(resolveAllowedImageMime(emptyPng)).toBe('image/png');
+    expect(resolveAllowedImageMime(emptyWebp)).toBe('image/webp');
+    expect(validateImageFile(emptyJpg)).toEqual({ valid: true });
+    expect(validateImageFile(emptyPng)).toEqual({ valid: true });
+    expect(validateImageFile(emptyWebp)).toEqual({ valid: true });
+
+    const optimizedJpg = await optimizeImageForWeb(emptyJpg);
+    expect(optimizedJpg.type).toBe('image/jpeg');
+    expect(optimizedJpg.type).not.toBe('application/octet-stream');
+
+    const normalizedPng = ensureFileWithMime(emptyPng, 'image/png');
+    expect(normalizedPng.type).toBe('image/png');
+
+    const octetFile = new File([new Uint8Array(64)], 'binario.jpg', {
+      type: 'application/octet-stream',
+    });
+    expect(resolveAllowedImageMime(octetFile)).toBeNull();
+    expect(validateImageFile(octetFile)).toEqual({
+      valid: false,
+      error: '"binario.jpg" no tiene un formato permitido. Usa únicamente JPG, PNG o WebP.',
+    });
+
+    const unknownNoType = new File([new Uint8Array(64)], 'documento.gif', { type: '' });
+    expect(resolveAllowedImageMime(unknownNoType)).toBeNull();
+    expect(validateImageFile(unknownNoType).valid).toBe(false);
+    await expect(optimizeImageForWeb(octetFile)).rejects.toThrow(/no tiene un formato permitido/i);
   });
 });

@@ -5,15 +5,64 @@ export interface ImageValidationResult {
   error?: string;
 }
 
-const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp'];
+export type AllowedImageMime = (typeof SITE_CONFIG.allowedImageMimeTypes)[number];
+
+const EXTENSION_TO_MIME: Record<string, AllowedImageMime> = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+};
+
+const MIME_TO_EXTENSION: Record<AllowedImageMime, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
+
+/**
+ * Resuelve un MIME admitido (JPEG, PNG o WebP). Solo usa la extension del archivo
+ * cuando file.type viene vacio; tipos explicitos no admitidos (como application/octet-stream) se rechazan.
+ */
+export function resolveAllowedImageMime(file: File): AllowedImageMime | null {
+  const normalizedType = file.type.trim().toLowerCase();
+  if (normalizedType.length > 0) {
+    return (SITE_CONFIG.allowedImageMimeTypes as readonly string[]).includes(normalizedType)
+      ? (normalizedType as AllowedImageMime)
+      : null;
+  }
+
+  const normalizedName = file.name.trim().toLowerCase();
+  const extMatch = normalizedName.match(/(\.[a-z0-9]+)$/);
+  if (!extMatch) {
+    return null;
+  }
+  return EXTENSION_TO_MIME[extMatch[1]] ?? null;
+}
+
+export function getExtensionForImageMime(mime: AllowedImageMime, fileName = ''): string {
+  const extMatch = fileName.trim().toLowerCase().match(/\.([a-z0-9]+)$/);
+  const rawExt = extMatch?.[1];
+  if (rawExt && EXTENSION_TO_MIME[`.${rawExt}`] === mime) {
+    return rawExt;
+  }
+  return MIME_TO_EXTENSION[mime];
+}
+
+export function ensureFileWithMime(file: File, mime: AllowedImageMime): File {
+  if (file.type.trim().toLowerCase() === mime) {
+    return file;
+  }
+  return new File([file], file.name, {
+    type: mime,
+    lastModified: file.lastModified || Date.now(),
+  });
+}
 
 export function validateImageFile(file: File): ImageValidationResult {
-  const normalizedType = file.type.toLowerCase();
-  const normalizedName = file.name.toLowerCase();
-  const hasAllowedExt = ALLOWED_EXTENSIONS.some((ext) => normalizedName.endsWith(ext));
-  const hasAllowedMime = (SITE_CONFIG.allowedImageMimeTypes as readonly string[]).includes(normalizedType);
+  const resolvedMime = resolveAllowedImageMime(file);
 
-  if (!hasAllowedMime && !hasAllowedExt) {
+  if (!resolvedMime) {
     return {
       valid: false,
       error: `"${file.name}" no tiene un formato permitido. Usa únicamente JPG, PNG o WebP.`,
@@ -63,15 +112,18 @@ export async function optimizeImageForWeb(
   const quality = options.quality ?? 0.82;
 
   const validation = validateImageFile(file);
-  if (!validation.valid) {
-    throw new Error(validation.error);
+  const resolvedMime = resolveAllowedImageMime(file);
+  if (!validation.valid || !resolvedMime) {
+    throw new Error(validation.error ?? `"${file.name}" no tiene un formato permitido. Usa únicamente JPG, PNG o WebP.`);
   }
+
+  const normalizedInput = ensureFileWithMime(file, resolvedMime);
 
   if (typeof document === 'undefined' || typeof createImageBitmap === 'undefined') {
-    return file;
+    return normalizedInput;
   }
 
-  const bitmap = await createImageBitmap(file);
+  const bitmap = await createImageBitmap(normalizedInput);
   try {
     const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height));
     const targetWidth = Math.max(1, Math.round(bitmap.width * scale));
@@ -83,7 +135,7 @@ export async function optimizeImageForWeb(
 
     const ctx = canvas.getContext('2d');
     if (!ctx) {
-      return file;
+      return normalizedInput;
     }
 
     ctx.drawImage(bitmap, 0, 0, targetWidth, targetHeight);
@@ -94,12 +146,12 @@ export async function optimizeImageForWeb(
     });
 
     if (!blob) {
-      return file;
+      return normalizedInput;
     }
 
-    // Si la conversion no redujo peso y la imagen ya estaba dentro de dimensiones, conservar original
-    if (blob.size >= file.size && scale === 1) {
-      return file;
+    // Si la conversion no redujo peso y la imagen ya estaba dentro de dimensiones, conservar original con MIME valido
+    if (blob.size >= normalizedInput.size && scale === 1) {
+      return normalizedInput;
     }
 
     const baseName = file.name.replace(/\.[^.]+$/, '');

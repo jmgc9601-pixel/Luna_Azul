@@ -206,7 +206,10 @@ describe('catalogService - Consistencia atomica y eliminacion segura', () => {
       .mockReturnValueOnce({ delete: deleteRollbackMock });
 
     rpcMock.mockResolvedValueOnce({ error: { message: 'RPC no autorizada' } });
-    storageRemoveMock.mockResolvedValueOnce({ error: null });
+    storageRemoveMock.mockImplementationOnce(async (paths: string[]) => ({
+      data: paths.map((name) => ({ name })),
+      error: null,
+    }));
 
     await expect(
       uploadProductPhoto('prod-1', file, { isPrimary: true, displayOrder: 0 }),
@@ -283,7 +286,10 @@ describe('catalogService - Consistencia atomica y eliminacion segura', () => {
       .mockReturnValueOnce({ select: selectRefMock });
 
     rpcMock.mockResolvedValueOnce({ error: null });
-    storageRemoveMock.mockResolvedValueOnce({ error: null });
+    storageRemoveMock.mockResolvedValueOnce({
+      data: [{ name: primaryImage.storage_path }],
+      error: null,
+    });
 
     await expect(deleteProductPhoto(primaryImage)).resolves.toBeUndefined();
 
@@ -327,7 +333,10 @@ describe('catalogService - Consistencia atomica y eliminacion segura', () => {
       .mockReturnValueOnce({ delete: deleteMock })
       .mockReturnValueOnce({ select: selectRefMock });
 
-    storageRemoveMock.mockResolvedValueOnce({ error: null });
+    storageRemoveMock.mockResolvedValueOnce({
+      data: [{ name: onlyPrimaryImage.storage_path }],
+      error: null,
+    });
 
     await expect(deleteProductPhoto(onlyPrimaryImage)).resolves.toBeUndefined();
 
@@ -351,7 +360,10 @@ describe('catalogService - Consistencia atomica y eliminacion segura', () => {
       .mockReturnValueOnce({ delete: deleteMock })
       .mockReturnValueOnce({ select: selectRefMock });
 
-    storageRemoveMock.mockResolvedValueOnce({ error: null });
+    storageRemoveMock.mockResolvedValueOnce({
+      data: [{ name: sampleImage.storage_path }],
+      error: null,
+    });
 
     await expect(deleteProductPhoto(sampleImage)).resolves.toBeUndefined();
 
@@ -387,5 +399,142 @@ describe('catalogService - Consistencia atomica y eliminacion segura', () => {
 
     expect(caughtError).toBeInstanceOf(ProductCreatedReloadError);
     expect((caughtError as ProductCreatedReloadError).productId).toBe('prod-created-99');
+  });
+
+  it('uploadProductPhoto asigna MIME valido desde la extension si file.type viene vacio y nunca envia application/octet-stream', async () => {
+    const fileWithoutMime = new File([new Uint8Array(120)], 'chaqueta.png', { type: '' });
+    storageUploadMock.mockResolvedValueOnce({ error: null });
+    storageGetPublicUrlMock.mockReturnValueOnce({
+      data: { publicUrl: 'https://cdn.example/products/prod-1/test.png' },
+    });
+
+    const insertedRow = {
+      id: 'img-png',
+      product_id: 'prod-1',
+      storage_path: 'products/prod-1/test.png',
+      public_url: 'https://cdn.example/products/prod-1/test.png',
+      is_primary: false,
+      display_order: 1,
+    };
+    const singleInsertMock = vi.fn().mockResolvedValueOnce({ data: insertedRow, error: null });
+    const selectInsertMock = vi.fn().mockReturnValue({ single: singleInsertMock });
+    const insertMock = vi.fn().mockReturnValue({ select: selectInsertMock });
+    fromMock.mockReturnValueOnce({ insert: insertMock });
+
+    await uploadProductPhoto('prod-1', fileWithoutMime, { isPrimary: false, displayOrder: 1 });
+
+    expect(storageUploadMock).toHaveBeenCalledTimes(1);
+    const [uploadedPath, uploadedFile, uploadOptions] = storageUploadMock.mock.calls[0];
+    expect(uploadedPath).toMatch(/^products\/prod-1\/.*\.png$/);
+    expect(uploadedFile).toBeInstanceOf(File);
+    expect((uploadedFile as File).type).toBe('image/png');
+    expect(uploadOptions).toEqual(
+      expect.objectContaining({
+        contentType: 'image/png',
+        upsert: false,
+      }),
+    );
+  });
+
+  it('uploadProductPhoto rechaza formatos no admitidos o application/octet-stream sin invocar Storage y propaga errores de subida', async () => {
+    const octetFile = new File([new Uint8Array(120)], 'archivo.jpg', {
+      type: 'application/octet-stream',
+    });
+
+    await expect(
+      uploadProductPhoto('prod-1', octetFile, { isPrimary: false, displayOrder: 0 }),
+    ).rejects.toThrow(/no tiene un formato permitido/i);
+    expect(storageUploadMock).not.toHaveBeenCalled();
+
+    const validWebp = new File([new Uint8Array(120)], 'foto.webp', { type: 'image/webp' });
+    storageUploadMock.mockResolvedValueOnce({
+      error: { message: 'new row violates row-level security policy' },
+    });
+
+    await expect(
+      uploadProductPhoto('prod-1', validWebp, { isPrimary: false, displayOrder: 0 }),
+    ).rejects.toThrow('No se pudo subir "foto.webp": new row violates row-level security policy');
+    expect(fromMock).not.toHaveBeenCalled();
+  });
+
+  it('uploadProductPhoto conserva el archivo en Storage si falla tanto la RPC como la reversion en product_images', async () => {
+    const file = new File([new Uint8Array(200)], 'foto.webp', { type: 'image/webp' });
+    storageUploadMock.mockResolvedValueOnce({ error: null });
+    storageGetPublicUrlMock.mockReturnValueOnce({
+      data: { publicUrl: 'https://cdn.example/products/prod-1/test.webp' },
+    });
+
+    const insertedRow = {
+      id: 'img-keep-ref',
+      product_id: 'prod-1',
+      storage_path: 'products/prod-1/test.webp',
+      public_url: 'https://cdn.example/products/prod-1/test.webp',
+      is_primary: false,
+      display_order: 0,
+    };
+    const singleInsertMock = vi.fn().mockResolvedValueOnce({ data: insertedRow, error: null });
+    const selectInsertMock = vi.fn().mockReturnValue({ single: singleInsertMock });
+    const insertMock = vi.fn().mockReturnValue({ select: selectInsertMock });
+
+    const eqDeleteMock = vi.fn().mockResolvedValueOnce({ error: { message: 'Fallo delete BD' } });
+    const deleteRollbackMock = vi.fn().mockReturnValue({ eq: eqDeleteMock });
+
+    fromMock
+      .mockReturnValueOnce({ insert: insertMock })
+      .mockReturnValueOnce({ delete: deleteRollbackMock });
+
+    rpcMock.mockResolvedValueOnce({ error: { message: 'Fallo RPC principal' } });
+
+    await expect(
+      uploadProductPhoto('prod-1', file, { isPrimary: true, displayOrder: 0 }),
+    ).rejects.toThrow(/Fallo RPC principal.*reversión en BD: Fallo delete BD.*evitar una referencia rota/i);
+
+    expect(storageRemoveMock).not.toHaveBeenCalled();
+  });
+
+  it('deleteProductPhoto falla si Storage responde data vacia ([]) o respuesta inesperada aunque error sea null', async () => {
+    const buildDbMocks = () => {
+      const maybeSingleDeleteMock = vi.fn().mockResolvedValueOnce({
+        data: { id: 'img-1', storage_path: sampleImage.storage_path },
+        error: null,
+      });
+      const selectDeleteMock = vi.fn().mockReturnValue({ maybeSingle: maybeSingleDeleteMock });
+      const eqDeleteMock = vi.fn().mockReturnValue({ select: selectDeleteMock });
+      const deleteMock = vi.fn().mockReturnValue({ eq: eqDeleteMock });
+
+      const inRefMock = vi.fn().mockResolvedValueOnce({ data: [], error: null });
+      const selectRefMock = vi.fn().mockReturnValue({ in: inRefMock });
+
+      fromMock
+        .mockReturnValueOnce({ delete: deleteMock })
+        .mockReturnValueOnce({ select: selectRefMock });
+    };
+
+    // Caso 1: Storage retorna arreglo vacio (p. ej. bloqueo RLS silencioso o archivo no encontrado)
+    buildDbMocks();
+    storageRemoveMock.mockResolvedValueOnce({ data: [], error: null });
+
+    await expect(deleteProductPhoto(sampleImage)).rejects.toThrow(
+      /Storage no confirmó la eliminación de los archivos solicitados/,
+    );
+
+    // Caso 2: Storage retorna una respuesta no tabular/inesperada
+    buildDbMocks();
+    storageRemoveMock.mockResolvedValueOnce({ data: null, error: null });
+
+    await expect(deleteProductPhoto(sampleImage)).rejects.toThrow(
+      /El almacenamiento devolvió una respuesta inesperada al eliminar las fotografías/,
+    );
+
+    // Caso 3: Storage confirma otro objeto diferente o estructura sin name coincidente
+    buildDbMocks();
+    storageRemoveMock.mockResolvedValueOnce({
+      data: [{ name: 'products/prod-1/otro-archivo.webp' }],
+      error: null,
+    });
+
+    await expect(deleteProductPhoto(sampleImage)).rejects.toThrow(
+      /Storage no confirmó la eliminación de los siguientes archivos: products\/prod-1\/foto\.webp/,
+    );
   });
 });

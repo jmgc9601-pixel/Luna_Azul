@@ -371,4 +371,108 @@ describe('AdminProductFormPage - Resiliencia en gestion de fotografias', () => {
       expect.objectContaining({ name: 'Chaqueta Reload' }),
     );
   });
+
+  it('copia los archivos antes de limpiar el input (FileList vivo estilo Chromium) y permite volver a seleccionar el mismo archivo', async () => {
+    render(
+      <MemoryRouter initialEntries={['/admin/productos/nuevo']}>
+        <Routes>
+          <Route path="/admin/productos/nuevo" element={<AdminProductFormPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Fotografías (0 / 5)')).toBeInTheDocument();
+    });
+
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const repeatedFile = new File([new Uint8Array(120)], 'chaqueta-unica.webp', { type: 'image/webp' });
+
+    // Simular exactamente el FileList vivo de Chrome/Edge: al asignar input.value = '' la coleccion se vacia en el acto
+    let currentFiles: File[] = [];
+    const liveFileList: Record<string | number, unknown> = {
+      get length() {
+        return currentFiles.length;
+      },
+      item(index: number) {
+        return currentFiles[index] ?? null;
+      },
+      [Symbol.iterator]: function* () {
+        for (let i = 0; i < currentFiles.length; i += 1) {
+          yield currentFiles[i];
+        }
+      },
+    };
+    Object.defineProperty(liveFileList, 0, {
+      configurable: true,
+      enumerable: true,
+      get: () => currentFiles[0],
+    });
+
+    let backingValue = '';
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      get: () => liveFileList as unknown as FileList,
+    });
+    Object.defineProperty(input, 'value', {
+      configurable: true,
+      get: () => backingValue,
+      set: (next: string) => {
+        backingValue = next;
+        if (next === '') {
+          currentFiles = [];
+        }
+      },
+    });
+
+    currentFiles = [repeatedFile];
+    backingValue = 'C:\\fakepath\\chaqueta-unica.webp';
+    fireEvent.change(input);
+
+    expect(screen.getByText('Fotografías (1 / 5)')).toBeInTheDocument();
+    expect(backingValue).toBe('');
+
+    // Volver a seleccionar el mismo archivo tras la primera seleccion
+    currentFiles = [repeatedFile];
+    backingValue = 'C:\\fakepath\\chaqueta-unica.webp';
+    fireEvent.change(input);
+
+    expect(screen.getByText('Fotografías (2 / 5)')).toBeInTheDocument();
+    expect(screen.getAllByAltText('Vista previa')).toHaveLength(2);
+    expect(backingValue).toBe('');
+  });
+
+  it('normaliza archivo JPG/PNG/WebP con MIME vacio hacia pendingPhotos y rechaza application/octet-stream', async () => {
+    render(
+      <MemoryRouter initialEntries={['/admin/productos/nuevo']}>
+        <Routes>
+          <Route path="/admin/productos/nuevo" element={<AdminProductFormPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText('Fotografías (0 / 5)')).toBeInTheDocument();
+    });
+
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+
+    const emptyMimeJpg = new File([new Uint8Array(100)], 'foto-sin-mime.jpg', { type: '' });
+    fireEvent.change(input, { target: { files: [emptyMimeJpg] } });
+
+    expect(screen.getByText('Fotografías (1 / 5)')).toBeInTheDocument();
+    expect(URL.createObjectURL).toHaveBeenCalledTimes(1);
+    const queuedFile = (URL.createObjectURL as ReturnType<typeof vi.fn>).mock.calls[0][0] as File;
+    expect(queuedFile.type).toBe('image/jpeg');
+
+    const octetStreamFile = new File([new Uint8Array(100)], 'disfrazado.jpg', {
+      type: 'application/octet-stream',
+    });
+    fireEvent.change(input, { target: { files: [octetStreamFile] } });
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      '"disfrazado.jpg" no tiene un formato permitido. Usa únicamente JPG, PNG o WebP.',
+    );
+    expect(screen.getByText('Fotografías (1 / 5)')).toBeInTheDocument();
+  });
 });

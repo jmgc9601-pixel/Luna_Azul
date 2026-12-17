@@ -1,5 +1,10 @@
 import { FALLBACK_CATEGORIES, FALLBACK_PRODUCTS } from '../data/fallbackCatalog';
-import { optimizeImageForWeb } from '../lib/imageOptimizer';
+import {
+  ensureFileWithMime,
+  getExtensionForImageMime,
+  optimizeImageForWeb,
+  resolveAllowedImageMime,
+} from '../lib/imageOptimizer';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import type { Category, Product, ProductFormValues, ProductImage } from '../types/catalog';
 
@@ -18,14 +23,54 @@ export class ProductCreatedReloadError extends Error {
   }
 }
 
+function normalizeStoragePaths(paths: string[]): string[] {
+  return Array.from(
+    new Set(
+      paths
+        .map((path) => path.trim().replace(/^\/+/, ''))
+        .filter((path) => path.length > 0),
+    ),
+  );
+}
+
 async function removeStorageFiles(paths: string[]): Promise<void> {
   if (!supabase) return;
-  const cleanPaths = paths.filter((path) => path.trim().length > 0);
+  const cleanPaths = normalizeStoragePaths(paths);
   if (cleanPaths.length === 0) return;
 
-  const { error } = await supabase.storage.from(BUCKET_NAME).remove(cleanPaths);
+  const { data, error } = await supabase.storage.from(BUCKET_NAME).remove(cleanPaths);
   if (error) {
     throw new Error(`No fue posible eliminar las fotografías del almacenamiento: ${error.message}`);
+  }
+
+  if (!Array.isArray(data)) {
+    throw new Error(
+      'El almacenamiento devolvió una respuesta inesperada al eliminar las fotografías.',
+    );
+  }
+
+  const confirmedSet = new Set(
+    data
+      .map((item) =>
+        item && typeof item === 'object' && 'name' in item && typeof item.name === 'string'
+          ? item.name.trim().replace(/^\/+/, '')
+          : '',
+      )
+      .filter((name) => name.length > 0),
+  );
+
+  const unconfirmed = cleanPaths.filter((path) => !confirmedSet.has(path));
+  if (unconfirmed.length > 0) {
+    if (data.length === 0) {
+      throw new Error(
+        `Storage no confirmó la eliminación de los archivos solicitados (${cleanPaths.join(', ')}).`,
+      );
+    }
+    throw new Error(
+      confirmedSet.size === 0
+        ? 'El almacenamiento devolvió una respuesta inesperada al confirmar los archivos eliminados.'
+        : `Storage no confirmó la eliminación de los siguientes archivos: ${unconfirmed.join(', ')}.`,
+    );
   }
 }
 
@@ -37,7 +82,7 @@ async function removeStorageFiles(paths: string[]): Promise<void> {
 async function cleanupUnreferencedStoragePaths(candidatePaths: string[]): Promise<void> {
   if (!supabase) return;
 
-  const uniquePaths = Array.from(new Set(candidatePaths.map((path) => path.trim()).filter(Boolean)));
+  const uniquePaths = normalizeStoragePaths(candidatePaths);
   if (uniquePaths.length === 0) return;
 
   const { data: activeRefs, error: refError } = await supabase
@@ -398,15 +443,20 @@ export async function uploadProductPhoto(
   }
 
   const optimizedFile = await optimizeImageForWeb(rawFile);
-  const ext = optimizedFile.name.split('.').pop()?.toLowerCase() || 'webp';
+  const uploadMime = resolveAllowedImageMime(optimizedFile);
+  if (!uploadMime) {
+    throw new Error(`"${rawFile.name}" no tiene un formato permitido. Usa únicamente JPG, PNG o WebP.`);
+  }
+  const normalizedFile = ensureFileWithMime(optimizedFile, uploadMime);
+  const ext = getExtensionForImageMime(uploadMime, normalizedFile.name);
   const uniqueName = `${crypto.randomUUID()}.${ext}`;
   const storagePath = `products/${productId}/${uniqueName}`;
 
   const { error: uploadError } = await supabase.storage
     .from(BUCKET_NAME)
-    .upload(storagePath, optimizedFile, {
+    .upload(storagePath, normalizedFile, {
       cacheControl: '31536000',
-      contentType: optimizedFile.type || 'image/webp',
+      contentType: uploadMime,
       upsert: false,
     });
 
@@ -461,14 +511,15 @@ export async function uploadProductPhoto(
 
       if (rollbackDbError) {
         rollbackIssues.push(`reversión en BD: ${rollbackDbError.message}`);
-      }
-
-      try {
-        await removeStorageFiles([storagePath]);
-      } catch (cleanupError) {
-        const cleanupMsg =
-          cleanupError instanceof Error ? cleanupError.message : 'error al limpiar Storage';
-        rollbackIssues.push(cleanupMsg);
+        rollbackIssues.push('se conservó el archivo en Storage para evitar una referencia rota en BD');
+      } else {
+        try {
+          await removeStorageFiles([storagePath]);
+        } catch (cleanupError) {
+          const cleanupMsg =
+            cleanupError instanceof Error ? cleanupError.message : 'error al limpiar Storage';
+          rollbackIssues.push(cleanupMsg);
+        }
       }
 
       if (rollbackIssues.length > 0) {

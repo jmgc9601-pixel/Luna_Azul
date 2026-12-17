@@ -13,7 +13,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BrandLogo } from '../../components/BrandLogo';
 import { SmartImage } from '../../components/SmartImage';
 import { SITE_CONFIG } from '../../config/siteConfig';
-import { validateImageFile, validateRemainingPhotoSlots } from '../../lib/imageOptimizer';
+import {
+  ensureFileWithMime,
+  resolveAllowedImageMime,
+  validateImageFile,
+  validateRemainingPhotoSlots,
+} from '../../lib/imageOptimizer';
 import {
   createAdminProduct,
   deleteProductPhoto,
@@ -126,26 +131,34 @@ export function AdminProductFormPage({ onCatalogMutated }: AdminProductFormPageP
   const totalPhotosCount = existingImages.length + pendingPhotos.length;
 
   const handleFileSelection = async (event: ChangeEvent<HTMLInputElement>) => {
-    const fileList = event.target.files;
+    // Copiar los archivos antes de limpiar el input; en Chromium FileList es una coleccion viva
+    // que queda vacia en el acto cuando se asigna event.target.value = ''.
+    const files = event.target.files ? Array.from(event.target.files) : [];
     event.target.value = '';
-    if (!fileList || fileList.length === 0) return;
+    if (files.length === 0) return;
 
     setErrorMsg(null);
     setSuccessMsg(null);
 
-    const files = Array.from(fileList);
     const slotCheck = validateRemainingPhotoSlots(totalPhotosCount, files.length);
     if (!slotCheck.valid) {
       setErrorMsg(slotCheck.error ?? 'Límite de fotografías alcanzado.');
       return;
     }
 
+    const normalizedFiles: File[] = [];
     for (const file of files) {
       const validation = validateImageFile(file);
       if (!validation.valid) {
         setErrorMsg(validation.error ?? 'Archivo de imagen inválido.');
         return;
       }
+      const resolvedMime = resolveAllowedImageMime(file);
+      if (!resolvedMime) {
+        setErrorMsg('Archivo de imagen inválido.');
+        return;
+      }
+      normalizedFiles.push(ensureFileWithMime(file, resolvedMime));
     }
 
     if (isEditing && id) {
@@ -158,9 +171,9 @@ export function AdminProductFormPage({ onCatalogMutated }: AdminProductFormPageP
         );
         let hasPrimaryAlready = existingImages.some((img) => img.is_primary);
 
-        for (let i = 0; i < files.length; i += 1) {
-          setProgressLabel(`Optimizando y subiendo fotografía ${i + 1} de ${files.length}...`);
-          const img = await uploadProductPhoto(id, files[i], {
+        for (let i = 0; i < normalizedFiles.length; i += 1) {
+          setProgressLabel(`Optimizando y subiendo fotografía ${i + 1} de ${normalizedFiles.length}...`);
+          const img = await uploadProductPhoto(id, normalizedFiles[i], {
             isPrimary: !hasPrimaryAlready && i === 0,
             displayOrder: nextDisplayOrder,
           });
@@ -203,7 +216,7 @@ export function AdminProductFormPage({ onCatalogMutated }: AdminProductFormPageP
     } else {
       const hasPrimaryPendingOrExisting =
         existingImages.some((img) => img.is_primary) || pendingPhotos.some((item) => item.isPrimary);
-      const additions: PendingLocalPhoto[] = files.map((file, index) => ({
+      const additions: PendingLocalPhoto[] = normalizedFiles.map((file, index) => ({
         localId: `${Date.now()}-${index}-${Math.random().toString(36).slice(2, 7)}`,
         file,
         previewUrl: URL.createObjectURL(file),
