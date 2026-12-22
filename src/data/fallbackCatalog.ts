@@ -3,7 +3,7 @@ import type { Category, Product } from '../types/catalog';
 export const FALLBACK_CATEGORIES: Category[] = [
   {
     id: 'cat-chaquetas-graduacion',
-    name: 'Chaquetas de graduación',
+    name: 'Chaquetas prom',
     slug: 'chaquetas-de-graduacion',
     sort_order: 1,
   },

@@ -94,7 +94,7 @@ export function LandingPage({
               </h1>
 
               <p className="hero-copy">
-                En <strong>Confecciones Luna Azul</strong> diseñamos y confeccionamos chaquetas de graduación para
+                En <strong>Confecciones Luna Azul</strong> diseñamos y confeccionamos chaquetas prom para
                 colegios y promociones, dotaciones empresariales y prendas personalizadas con acabados de alta calidad.
               </p>
 
@@ -124,7 +124,7 @@ export function LandingPage({
             <div className="hero-media">
               <SmartImage
                 src="/images/hero-confeccion.jpg"
-                alt="Chaquetas de graduación y dotaciones confeccionadas por Confecciones Luna Azul"
+                alt="Chaquetas prom y dotaciones confeccionadas por Confecciones Luna Azul"
                 eager
               />
               <div className="hero-media-caption">
@@ -152,7 +152,7 @@ export function LandingPage({
                 <div className="service-icon-box">
                   <GraduationCap size={22} aria-hidden="true" />
                 </div>
-                <h3 style={{ margin: 0, color: 'var(--color-navy)' }}>Chaquetas de graduación</h3>
+                <h3 style={{ margin: 0, color: 'var(--color-navy)' }}>Chaquetas prom</h3>
                 <p style={{ margin: 0, color: 'var(--color-text-muted)', fontSize: '0.94rem' }}>
                   Diseños para colegios y promociones escolares: combinación de colores institucionales, escudos bordados
                   y tallaje personalizado.
@@ -161,7 +161,7 @@ export function LandingPage({
                   to="/portafolio?categoria=chaquetas-de-graduacion"
                   style={{ color: 'var(--color-primary)', fontWeight: 600, fontSize: '0.9rem', marginTop: 'auto' }}
                 >
-                  Ver chaquetas de graduación →
+                  Ver chaquetas prom →
                 </Link>
               </article>
 

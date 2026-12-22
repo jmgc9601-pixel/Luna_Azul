@@ -61,7 +61,7 @@ create table if not exists public.categories (
 
 insert into public.categories (name, slug, sort_order)
 values
-  ('Chaquetas de graduación', 'chaquetas-de-graduacion', 1),
+  ('Chaquetas prom', 'chaquetas-de-graduacion', 1),
   ('Dotaciones empresariales', 'dotaciones-empresariales', 2),
   ('Confecciones personalizadas', 'confecciones-personalizadas', 3)
 on conflict (slug) do update

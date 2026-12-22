@@ -13,7 +13,7 @@ export function Footer() {
               <BrandLogo variant="light" placement="footer" alt={SITE_CONFIG.brandName} />
             </div>
             <p style={{ margin: 0, fontSize: '0.92rem', color: '#cbdcf2' }}>
-              Especialistas en chaquetas de graduación para colegios y promociones, dotaciones empresariales y
+              Especialistas en chaquetas prom para colegios y promociones, dotaciones empresariales y
               confecciones personalizadas.
             </p>
             <p style={{ margin: '10px 0 0', fontSize: '0.86rem', color: '#9fc0ea', display: 'flex', gap: 6 }}>

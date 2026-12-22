@@ -1,6 +1,6 @@
-﻿# Confecciones Luna Azul
+# Confecciones Luna Azul
 
-Sitio web comercial y catálogo digital de **Confecciones Luna Azul**, negocio dedicado a la fabricación de chaquetas de graduación, dotaciones empresariales y confecciones personalizadas.
+Sitio web comercial y catálogo digital de **Confecciones Luna Azul**, negocio dedicado a la fabricación de chaquetas prom, dotaciones empresariales y confecciones personalizadas.
 
 Con sede principal en Bogotá y atención a clientes en toda Colombia.
 

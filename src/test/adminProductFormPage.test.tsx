@@ -49,7 +49,7 @@ import { AdminProductFormPage } from '../pages/admin/AdminProductFormPage';
 import { ProductCreatedReloadError } from '../services/catalogService';
 
 const sampleCategories: Category[] = [
-  { id: 'cat-1', name: 'Chaquetas de graduación', slug: 'chaquetas-de-graduacion', sort_order: 1 },
+  { id: 'cat-1', name: 'Chaquetas prom', slug: 'chaquetas-de-graduacion', sort_order: 1 },
 ];
 
 function makeImage(id: string, isPrimary: boolean, order: number): ProductImage {

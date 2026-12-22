@@ -65,6 +65,8 @@ describe('Confecciones Luna Azul - Reglas de negocio y UI', () => {
       expect.stringContaining('https://wa.me/573017265957'),
     );
     expect(screen.queryByText(/solo bogotá/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Chaquetas prom' })).toBeInTheDocument();
+    expect(screen.queryByText(/chaquetas de graduación/i)).not.toBeInTheDocument();
   });
 
   it('el formulario de contacto valida y genera enlaces de WhatsApp para ambos numeros sin perder datos', () => {
@@ -107,7 +109,7 @@ describe('Confecciones Luna Azul - Reglas de negocio y UI', () => {
     expect(decoded).toContain('3104567890');
     expect(decoded).toContain('prom2026@colegio.edu.co');
     expect(decoded).toContain('Tunja');
-    expect(decoded).toContain('Chaquetas de graduación');
+    expect(decoded).toContain('Chaquetas prom');
     expect(decoded).toContain('45 chaquetas bicolor azul y blanco con escudo bordado');
 
     // Los datos del formulario siguen conservados tras validar
@@ -122,7 +124,7 @@ describe('Confecciones Luna Azul - Reglas de negocio y UI', () => {
     const options = Array.from(select.options).map((opt) => opt.value);
 
     expect(options).toEqual([
-      'Chaquetas de graduación',
+      'Chaquetas prom',
       'Dotaciones empresariales',
       'Confecciones personalizadas',
     ]);
@@ -188,6 +190,7 @@ describe('Confecciones Luna Azul - Reglas de negocio y UI', () => {
 
     expect(screen.queryByText(/300 000 0000/)).not.toBeInTheDocument();
     expect(screen.queryByText(/contacto@confeccioneslunaazul\.com/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/chaquetas de graduación/i)).not.toBeInTheDocument();
   });
 
   it('diferencia visualmente Trabajo realizado y Modelo de inspiracion y no muestra precios en Portafolio', () => {
